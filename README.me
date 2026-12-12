@@ -1,66 +1,118 @@
 # AdversaryForge
 
-Adversarial test design and offline solution validation for competitive programming problem setters.
-It analyses an intended solution, models likely wrong approaches, generates constraint-compliant targeted
-tests, runs the intended solution against candidate solutions (real `g++` C++17 and Python 3 execution),
-minimises failing inputs, stress-tests, and reports how strong the test suite really is.
+**Adversarial test design and offline solution validation for competitive programming problem setters.**
 
-No database, no auth, no Node build. FastAPI serves the zero-build frontend (Tailwind and Chart.js from CDN).
+- **Live demo:** https://adversaryforge.onrender.com
+- **Repository:** https://github.com/sushimwork/adversaryforge
 
-## 1. Run locally
+---
 
-Requirements: Python 3.10+, `g++` (C++17) on PATH, Linux or macOS recommended (Windows works, but the
-resource limits are Linux-only).
+## Problem Statement 4
+### Adversarial Test Design and Offline Solution Validation Framework
+
+Develop an advanced adversarial testing platform that helps competitive programming problem setters evaluate the reliability of their intended solutions and identify weaknesses in their test datasets before publication.
+
+Conventional testing often verifies a solution against predefined examples and manually constructed edge cases. These tests may fail to expose incorrect assumptions, overlooked boundary conditions or implementation errors in alternative approaches.
+
+The proposed system must analyse the intended algorithm and identify likely incorrect approaches based on common misconceptions and weaknesses in algorithmic reasoning.
+
+Using this analysis, it should generate targeted adversarial test cases designed to distinguish the intended approach from incorrect implementations. It must also support offline execution and comparison of the intended solution against candidate implementations, identify mismatches, and minimise failing inputs to produce smaller, easier-to-understand counterexamples.
+
+The challenge is to build a reliable testing framework that does not merely generate large random datasets, but systematically evaluates the strength of test cases and explains which incorrect assumption each test is designed to expose.
+
+### Expected Capabilities
+
+| Capability | What is expected |
+|---|---|
+| Intended solution analysis | Examine the intended algorithm and identify assumptions that require validation. |
+| Incorrect approach modelling | Identify likely incorrect approaches and common implementation or reasoning mistakes. |
+| Targeted adversarial generation | Construct test cases that expose specific weaknesses in candidate solutions. |
+| Constraint compliance | Ensure generated inputs satisfy the stated input constraints and format. |
+| Offline differential validation | Run the intended and candidate solutions on the same inputs and compare outputs. |
+| Failure minimisation | Reduce failing test cases while preserving the mismatch. |
+| Misconception reporting | Explain the incorrect assumption or weakness targeted by each test. |
+| Stress-testing support | Generate larger datasets to evaluate behaviour under demanding inputs. |
+| Test effectiveness reporting | Summarise failures, uncovered weaknesses and areas needing more tests. |
+
+---
+
+## Our Solution
+
+AdversaryForge takes an intended solution and candidate solutions, then:
+
+1. **Analyses** the intended solution.
+2. **Models** likely wrong approaches.
+3. **Generates** targeted tests that respect the constraints.
+4. **Runs** all solutions on real `g++` (C++17) and Python 3, and compares outputs.
+5. **Minimises** failing inputs into small counterexamples.
+6. **Stress-tests** with larger inputs.
+7. **Reports** how strong the test suite is.
+
+No database, no login and no Node build. FastAPI serves the frontend, which loads Tailwind and Chart.js from a CDN.
+
+---
+
+## Quick Start
+
+**Requirements:** Python 3.10+ and `g++` (C++17) on PATH. Linux or macOS is recommended. Windows works, but resource limits apply only on Linux.
 
 ```bash
+git clone https://github.com/sushimwork/adversaryforge.git
+cd adversaryforge
 pip install -r requirements.txt
 uvicorn backend.main:app --host 0.0.0.0 --port 7860
 ```
 
-Open http://localhost:7860. Preset 1 is loaded; press **Run Adversarial Suite**.
+Open http://localhost:7860. Preset 1 is already loaded, so press **Run Adversarial Suite**.
 
-## 2. Run the tests
+> The web interface needs internet access for the CDN assets. The CLI below works fully offline.
 
-```bash
-pytest -v
-```
-
-The suite uses no mocks: it compiles and executes every preset, checks the intended answers against
-independent Python reference implementations, verifies every candidate fails where it should, and
-exercises the validator, minimiser, stress mode, security checks, API contract and CLI.
-
-## 3. Offline CLI
+## Offline CLI
 
 ```bash
 python -m cli.forge_cli --preset 1 --minimize --stress --report audit.md
 ```
 
-Prints ASCII tables for the analysis, the differential kill matrix, minimised counterexamples and stress
-timings, and writes `audit.md`. Custom problems:
+This prints the analysis, the kill matrix (which tests break which candidates), minimised counterexamples and stress timings, and writes `audit.md`.
+
+For your own problem:
 
 ```bash
-python -m cli.forge_cli --problem-type array --intended sol.cpp --candidates a.cpp b.py \
-    --constraints constraints.json --minimize
+python -m cli.forge_cli --problem-type array --intended sol.cpp \
+    --candidates a.cpp b.py --constraints constraints.json --minimize
 ```
 
-`constraints.json` uses the same fields as the Constraints tab (`n_min`, `n_max`, `val_min`, `val_max`,
-`m_max`, `w_min`, `w_max`, `allow_negative`, `allow_duplicates`, `connected_only`, `stress_max_n`).
+`constraints.json` accepts: `n_min`, `n_max`, `val_min`, `val_max`, `m_max`, `w_min`, `w_max`, `allow_negative`, `allow_duplicates`, `connected_only`, `stress_max_n`.
 
-## 4. Push to GitHub
+## Run the Tests
 
 ```bash
-git init
-git add .
-git commit -m "AdversaryForge"
-git branch -M main
-git remote add origin https://github.com/<you>/adversaryforge.git
-git push -u origin main
+pytest -v
 ```
 
-## 5. Deploy to Hugging Face Spaces (Docker SDK)
+The tests use no mocks. They compile and run every preset, check intended answers against independent Python reference implementations, confirm each candidate fails where it should, and cover the validator, minimiser, stress mode, security checks, API and CLI.
 
-1. Create a new Space, choose **Docker** as the SDK, blank template, free CPU hardware (16 GB RAM).
-2. Add this to the top of `README.md` in the Space repo:
+---
+
+## Deployment
+
+### Docker (local)
+
+```bash
+docker build -t adversaryforge .
+docker run -p 7860:7860 adversaryforge
+```
+
+The image uses Python 3.11, installs `g++` and pre-compiles the C++ presets.
+
+### Render
+
+Create a Web Service from the repository using the **Docker** environment. The app reads the `PORT` variable automatically.
+
+### Hugging Face Spaces
+
+1. Create a Space with the **Docker** SDK.
+2. Add this to the top of the Space's `README.md`:
 
    ```yaml
    ---
@@ -69,30 +121,37 @@ git push -u origin main
    app_port: 7860
    ---
    ```
-3. Push the repository to the Space (`git remote add space https://huggingface.co/spaces/<you>/adversaryforge`,
-   then `git push space main`).
-4. The Docker build installs `g++`, pre-compiles all C++ preset binaries, and starts uvicorn on port 7860.
-   Render also works: the `CMD` honours `$PORT`.
+3. Push the code:
 
-## Safety model
+   ```bash
+   git remote add space https://huggingface.co/spaces/<you>/adversaryforge
+   git push space main
+   ```
 
-* Static checks before anything runs: 32 KB code limit, C++ header allowlist and blocked tokens
-  (`system(`, `popen(`, `fork(`, `exec*`, `asm`, `freopen(`), Python `ast` import and call allowlist.
-* Execution limits (Linux): CPU time, 256 MB address space, no file writes, no core dumps; its own process
-  group, killed with `SIGKILL` on timeout; output capped at 512 KB. No `RLIMIT_NPROC` on purpose (it is per UID).
-* Compiled C++ binaries are cached by SHA-256 in `/tmp/forge_cache`.
-* `/api/run`, `/api/minimize` and `/api/stress` share an `asyncio.Semaphore(2)`.
+---
 
-This is a hackathon-grade sandbox. For hostile public traffic, run the container with no network and a
-read-only root filesystem.
+## Safety Model
 
-## Layout
+- **Static checks:** 32 KB code limit, C++ header allowlist, blocked calls (`system`, `popen`, `fork`, `exec*`, `asm`, `freopen`) and a Python import/call allowlist.
+- **Runtime limits (Linux):** CPU time, 256 MB memory, no file writes, no core dumps, process killed on timeout, output capped at 512 KB.
+- **Caching:** compiled binaries are cached by SHA-256 in `/tmp/forge_cache`.
+- **Concurrency:** run, minimise and stress requests share a limit of two at a time.
+
+This is a hackathon-grade sandbox. For untrusted public traffic, run the container with no network and a read-only root filesystem.
+
+## Limitations
+
+- Passing all tests does **not** prove a solution is correct. It only means no mismatch was found.
+- Results assume the intended solution is correct.
+- Plain output comparison can wrongly flag problems that accept multiple valid answers.
+- Timing results depend on the machine and may differ from a contest judge.
+
+## Project Structure
 
 ```
-backend/main.py            FastAPI routes, static serving
-backend/engine/            models, security, runner, analyzer, generators, minimizer, presets
-cli/forge_cli.py           offline CLI
-frontend/                  index.html, styles.css, app.js
-tests/test_engine.py       pytest suite
+backend/main.py     FastAPI routes and static serving
+backend/engine/     models, security, runner, analyzer, generators, minimizer, presets
+cli/forge_cli.py    Offline command-line tool
+frontend/           index.html, styles.css, app.js
+tests/              pytest suite
 ```
-
